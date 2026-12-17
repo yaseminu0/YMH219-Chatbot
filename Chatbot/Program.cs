@@ -1,16 +1,28 @@
-﻿namespace Chatbot;
+using Chatbot.Forms;
+using Chatbot.Services;
 
-static class Program
+namespace Chatbot;
+
+internal static class Program
 {
-    /// <summary>
-    ///  The main entry point for the application.
-    /// </summary>
+    /// <summary>Uygulamanın giriş noktası: bağımlılıkları oluşturur ve ana pencereyi açar.</summary>
     [STAThread]
-    static void Main()
+    private static void Main()
     {
-        // To customize application configuration such as set high DPI settings or default font,
-        // see https://aka.ms/applicationconfiguration.
         ApplicationConfiguration.Initialize();
-        Application.Run(new Form());
-    }    
+
+        // Son güvenlik ağı: öngörülmeyen bir hata uygulamayı sessizce kapatmasın.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => ShowUnexpectedError(e.Exception);
+
+        using var chatService = new ChatServisi();
+        Application.Run(new MainForm(chatService, new ConversationRepository()));
+    }
+
+    private static void ShowUnexpectedError(Exception exception) =>
+        MessageBox.Show(
+            $"Beklenmeyen bir hata oluştu:\n{exception.Message}",
+            "YMH219 Sohbet Botu",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Error);
 }
