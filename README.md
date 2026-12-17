@@ -5,7 +5,7 @@ Yerel bir büyük dil modeline (LLM) **Ollama** üzerinden bağlanan, konuşma g
 | | |
 |---|---|
 | **Ders** | Nesne Tabanlı Programlama (YMH 219) |
-| **Öğrenci adı-soyadı** | [Ad Soyad] |
+| **Öğrenci adı-soyadı** | YASEMİN UBEYD |
 | **Öğrenci numarası** | 250541603 |
 
 ## Projenin amacı
