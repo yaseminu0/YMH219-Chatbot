@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 
 namespace Chatbot.Controls;
 
@@ -20,8 +21,10 @@ public enum BubbleKind
 [ToolboxItem(false)]
 public sealed class ChatBubble : Control
 {
-    private const TextFormatFlags MeasureFlags =
-        TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix;
+    private const TextFormatFlags HeaderFlags =
+        TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
+
+    private const TextRenderingHint TextHint = TextRenderingHint.AntiAlias;
 
     private const float MaxWidthRatio = 0.75f;
     private const int OuterHorizontal = 14;
@@ -35,6 +38,7 @@ public sealed class ChatBubble : Control
     private readonly System.Windows.Forms.Timer? _typingTimer;
     private string _messageText;
     private string _headerText;
+    private readonly StringFormat _textFormat;
     private int _typingStep;
     private Rectangle _bubbleBounds;
     private Rectangle _headerBounds;
@@ -55,6 +59,11 @@ public sealed class ChatBubble : Control
             ? new Font("Segoe UI", 9f, kind == BubbleKind.Typing ? FontStyle.Italic : FontStyle.Regular)
             : new Font("Segoe UI", 10.5f);
         _headerFont = new Font("Segoe UI", 8f, FontStyle.Bold);
+        _textFormat = new StringFormat(StringFormat.GenericTypographic)
+        {
+            FormatFlags = StringFormatFlags.NoClip | StringFormatFlags.MeasureTrailingSpaces,
+            Alignment = kind == BubbleKind.Info ? StringAlignment.Center : StringAlignment.Near
+        };
 
         if (kind == BubbleKind.Typing)
         {
@@ -114,10 +123,11 @@ public sealed class ChatBubble : Control
 
         if (_headerText.Length > 0)
             TextRenderer.DrawText(g, _headerText, _headerFont, _headerBounds, header,
-                TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+                HeaderFlags | TextFormatFlags.EndEllipsis);
 
-        var textFlags = MeasureFlags | (Kind == BubbleKind.Info ? TextFormatFlags.HorizontalCenter : 0);
-        TextRenderer.DrawText(g, _messageText, Font, _textBounds, fore, textFlags);
+        g.TextRenderingHint = TextHint;
+        using var textBrush = new SolidBrush(fore);
+        g.DrawString(_messageText, Font, textBrush, _textBounds, _textFormat);
     }
 
     protected override void Dispose(bool disposing)
@@ -126,6 +136,7 @@ public sealed class ChatBubble : Control
         {
             _typingTimer?.Dispose();
             _headerFont.Dispose();
+            _textFormat.Dispose();
             Font.Dispose();
             ContextMenuStrip?.Dispose();
         }
@@ -148,14 +159,13 @@ public sealed class ChatBubble : Control
             : (int)(Width * MaxWidthRatio);
         var maxTextWidth = Math.Max(40, maxBubbleWidth - 2 * innerH);
 
-        var textSize = TextRenderer.MeasureText(_messageText.Length == 0 ? " " : _messageText, Font,
-            new Size(maxTextWidth, int.MaxValue), MeasureFlags);
+        var textSize = MeasureMessage(maxTextWidth);
         textSize.Width = Math.Min(textSize.Width + 2, maxTextWidth);
 
         var headerSize = _headerText.Length == 0
             ? Size.Empty
             : TextRenderer.MeasureText(_headerText, _headerFont, new Size(maxTextWidth, int.MaxValue),
-                TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+                HeaderFlags);
         headerSize.Width = Math.Min(headerSize.Width, maxTextWidth);
 
         var contentWidth = Math.Max(textSize.Width, headerSize.Width);
@@ -177,6 +187,17 @@ public sealed class ChatBubble : Control
         var newHeight = bubbleHeight + 2 * outerV + 1;
         if (Height != newHeight)
             Height = newHeight;
+    }
+
+    /// <summary>
+    /// Metni çizimde kullanılan ayarlarla ölçer. TextRenderer (GDI) yerine Graphics (GDI+) kullanılır,
+    /// çünkü GDI satır sonunda Türkçe harf içeren kelimeleri ortadan bölüyor.
+    /// </summary>
+    private Size MeasureMessage(int maxWidth)
+    {
+        using var g = Graphics.FromHwnd(IntPtr.Zero);
+        g.TextRenderingHint = TextHint;
+        return Size.Ceiling(g.MeasureString(_messageText, Font, new SizeF(maxWidth, float.MaxValue), _textFormat));
     }
 
     private (Color Back, Color Fore, Color Header, Color? Border) GetColors() => Kind switch

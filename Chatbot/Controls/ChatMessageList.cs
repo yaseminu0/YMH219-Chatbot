@@ -19,7 +19,7 @@ public sealed class ChatMessageList : FlowLayoutPanel
 
     /// <summary>Balonların genişliği (dikey kaydırma çubuğu için yer bırakılır; yatay çubuk oluşmaz).</summary>
     private int BubbleWidth =>
-        Math.Max(100, ClientSize.Width - Padding.Horizontal - SystemInformation.VerticalScrollBarWidth);
+        Math.Max(100, Width - SystemInformation.GetVerticalScrollBarWidthForDpi(DeviceDpi));
 
     public ChatBubble AddBubble(ChatBubble bubble)
     {
@@ -66,18 +66,15 @@ public sealed class ChatMessageList : FlowLayoutPanel
             AutoScrollPosition = new Point(0, DisplayRectangle.Height);
     }
 
-    protected override void OnClientSizeChanged(EventArgs e)
+    protected override void OnLayout(LayoutEventArgs levent)
     {
-        base.OnClientSizeChanged(e);
-        if (Controls.Count == 0) return;
-
+        // Genişlikler yerleşimden önce güncellenir; aksi hâlde pencere küçülünce yatay çubuk oluşur.
         var width = BubbleWidth;
         SuspendLayout();
         foreach (Control control in Controls)
-        {
-            if (control.Width != width)
-                control.Width = width;
-        }
-        ResumeLayout();
+            control.Width = width;
+        ResumeLayout(performLayout: false);
+
+        base.OnLayout(levent);
     }
 }
